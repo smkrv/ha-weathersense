@@ -47,7 +47,10 @@
       }
     },
     "error": {
-      "same_sensor": "温度和湿度传感器必须不同"
+      "temperature_required": "需要温度传感器",
+      "humidity_required": "需要湿度传感器",
+      "same_sensor": "温度和湿度传感器必须不同",
+      "self_sensor": "WeatherSense 传感器不能将自身用作输入源"
     }
   }
 }

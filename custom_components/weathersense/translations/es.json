@@ -47,7 +47,10 @@
       }
     },
     "error": {
-      "same_sensor": "Los sensores de temperatura y humedad deben ser diferentes"
+      "temperature_required": "El sensor de temperatura es obligatorio",
+      "humidity_required": "El sensor de humedad es obligatorio",
+      "same_sensor": "Los sensores de temperatura y humedad deben ser diferentes",
+      "self_sensor": "Un sensor WeatherSense no puede usarse a sí mismo como entrada"
     }
   }
 }

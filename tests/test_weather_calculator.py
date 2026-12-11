@@ -242,6 +242,15 @@ class TestApplySolarCorrection:
             corrected = apply_solar_correction(20.0, t, cloudiness=0)
             assert corrected == 20.0
 
+    def test_out_of_range_cloudiness_clamped(self):
+        noon = datetime(2024, 6, 21, 12, 0)
+        clear = apply_solar_correction(20.0, noon, cloudiness=0)
+        negative_cloud = apply_solar_correction(20.0, noon, cloudiness=-20)
+        overcast = apply_solar_correction(20.0, noon, cloudiness=100)
+        excess_cloud = apply_solar_correction(20.0, noon, cloudiness=150)
+        assert negative_cloud == pytest.approx(clear)
+        assert excess_cloud == pytest.approx(overcast)
+
 
 # ---------------------------------------------------------------------------
 # apply_pressure_correction
@@ -290,19 +299,19 @@ class TestApplyWindDirectionCorrection:
     """Tests for experimental wind direction correction."""
 
     def test_north_wind_northern_hemisphere_cools(self):
-        """North wind (0°) in Northern Hemisphere → should cool."""
+        """Northerly flow lowers feels-like in the Northern Hemisphere."""
         corrected, correction = apply_wind_direction_correction(20.0, 0, latitude=55.0)
         assert correction < 0
         assert corrected < 20.0
 
     def test_south_wind_northern_hemisphere_warms(self):
-        """South wind (180°) in Northern Hemisphere → should warm."""
+        """Southerly flow raises feels-like in the Northern Hemisphere."""
         corrected, correction = apply_wind_direction_correction(20.0, 180, latitude=55.0)
         assert correction > 0
         assert corrected > 20.0
 
     def test_north_wind_southern_hemisphere_warms(self):
-        """North wind (0°) in Southern Hemisphere → should warm."""
+        """Northerly flow raises feels-like in the Southern Hemisphere."""
         corrected, correction = apply_wind_direction_correction(20.0, 0, latitude=-30.0)
         assert correction > 0
 
@@ -655,7 +664,7 @@ class TestDetermineIndoorComfort:
 
 
 class TestEdgeCases:
-    """Edge cases and regression tests."""
+    """Boundary inputs and sanity-warning behavior."""
 
     def test_zero_wind_speed(self):
         """Zero wind speed should not crash."""

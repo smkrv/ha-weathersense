@@ -16,7 +16,6 @@ CONF_WIND_SPEED_SENSOR = "wind_speed_sensor"
 CONF_PRESSURE_SENSOR = "pressure_sensor"
 CONF_IS_OUTDOOR = "is_outdoor"
 CONF_SOLAR_RADIATION_SENSOR = "solar_radiation_sensor"
-CONF_TIME_OF_DAY = "time_of_day"
 CONF_DISPLAY_UNIT = "display_unit"
 CONF_WIND_DIRECTION_SENSOR = "wind_direction_sensor"
 CONF_WIND_DIRECTION_CORRECTION = "wind_direction_correction"
@@ -40,36 +39,6 @@ COMFORT_WARM = "warm"
 COMFORT_HOT = "hot"
 COMFORT_VERY_HOT = "very_hot"
 COMFORT_EXTREME_HOT = "extreme_hot"
-
-# Comfort level descriptions
-COMFORT_DESCRIPTIONS = {
-    COMFORT_EXTREME_COLD: "Extreme Cold Stress",
-    COMFORT_VERY_COLD: "Very Strong Cold Stress",
-    COMFORT_COLD: "Strong Cold Stress",
-    COMFORT_COOL: "Moderate Cold Stress",
-    COMFORT_SLIGHTLY_COOL: "Slight Cold Stress",
-    COMFORT_COMFORTABLE: "No Thermal Stress (Comfort)",
-    COMFORT_SLIGHTLY_WARM: "Slight Heat Stress",
-    COMFORT_WARM: "Moderate Heat Stress",
-    COMFORT_HOT: "Strong Heat Stress",
-    COMFORT_VERY_HOT: "Very Strong Heat Stress",
-    COMFORT_EXTREME_HOT: "Extreme Heat Stress"
-}
-
-# Comfort level detailed explanations
-COMFORT_EXPLANATIONS = {
-    COMFORT_EXTREME_COLD: "Extreme risk: frostbite possible in less than 5 minutes",
-    COMFORT_VERY_COLD: "High risk: frostbite possible in 5-10 minutes",
-    COMFORT_COLD: "Warning: frostbite possible in 10-30 minutes",
-    COMFORT_COOL: "Caution: prolonged exposure may cause discomfort",
-    COMFORT_SLIGHTLY_COOL: "Slightly cool: light discomfort for sensitive individuals",
-    COMFORT_COMFORTABLE: "Optimal thermal conditions: most people feel comfortable",
-    COMFORT_SLIGHTLY_WARM: "Slightly warm: light discomfort for sensitive individuals",
-    COMFORT_WARM: "Caution: fatigue possible with prolonged exposure",
-    COMFORT_HOT: "Extreme caution: heat exhaustion possible",
-    COMFORT_VERY_HOT: "Danger: heat cramps and exhaustion likely",
-    COMFORT_EXTREME_HOT: "Extreme danger: heat stroke imminent"
-}
 
 COMFORT_ICONS = {
     COMFORT_EXTREME_COLD:  "mdi:snowflake-alert",

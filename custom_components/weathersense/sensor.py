@@ -25,6 +25,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.const import (
     ATTR_UNIT_OF_MEASUREMENT,
+    UnitOfIrradiance,
     UnitOfTemperature,
     UnitOfPressure,
     UnitOfSpeed,
@@ -70,7 +71,11 @@ from .const import (
     CONF_DISPLAY_UNIT,
 )
 from .comfort_translations import get_comfort_level, get_comfort_description, get_comfort_explanation, get_calculation_method
-from .weather_calculator import calculate_feels_like
+from .weather_calculator import (
+    calculate_feels_like,
+    determine_indoor_comfort,
+    determine_outdoor_comfort,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -116,6 +121,7 @@ class WeatherSenseSensor(SensorEntity):
     """Representation of a WeatherSense Sensor."""
 
     _attr_has_entity_name = True
+    _attr_should_poll = False
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
     _attr_device_class = SensorDeviceClass.TEMPERATURE
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -197,14 +203,18 @@ class WeatherSenseSensor(SensorEntity):
         # Set up listeners for all relevant entities, deduplicated: HA runs
         # the callback once per listed id, so an entity configured for two
         # roles would trigger two updates per state change
-        entities_to_track = list(dict.fromkeys(filter(None, [
-            self._temperature_entity_id,
-            self._humidity_entity_id,
-            self._wind_speed_entity_id,
-            self._pressure_entity_id,
-            self._solar_radiation_entity_id,
-            self._wind_direction_entity_id,
-        ])))
+        entities_to_track = [
+            eid
+            for eid in dict.fromkeys(filter(None, [
+                self._temperature_entity_id,
+                self._humidity_entity_id,
+                self._wind_speed_entity_id,
+                self._pressure_entity_id,
+                self._solar_radiation_entity_id,
+                self._wind_direction_entity_id,
+            ]))
+            if eid != self.entity_id
+        ]
 
         # suggested_unit_of_measurement only applies on first registration,
         # so a display unit changed later via the options flow needs the
@@ -253,9 +263,22 @@ class WeatherSenseSensor(SensorEntity):
 
     def _set_unavailable(self) -> None:
         """Mark the entity unavailable so consumers do not read stale data."""
+        self._previous_smoothed_value = None
         if self._attr_available:
             self._attr_available = False
             self.async_write_ha_state()
+
+    def _read_optional_state(self, entity_id: Optional[str], label: str, kind: str):
+        """Fetch an optional sensor state, skipping self-references and offline states."""
+        if not entity_id or entity_id == self.entity_id:
+            return None
+        state = self.hass.states.get(entity_id)
+        if not state:
+            return None
+        if state.state in ("unavailable", "unknown"):
+            _LOGGER.debug("%s: %s source %s is %s", label, kind, entity_id, state.state)
+            return None
+        return state
 
     def _log_label(self) -> str:
         """Label that identifies this sensor in log lines (issue #11)."""
@@ -295,6 +318,19 @@ class WeatherSenseSensor(SensorEntity):
     async def _compute_state(self) -> None:
         """Read the inputs, calculate and publish the feels-like state."""
         label = self._log_label()
+
+        self._checked.add("self_reference")
+        if self.entity_id and self.entity_id in (
+            self._temperature_entity_id,
+            self._humidity_entity_id,
+        ):
+            self._warn(
+                "self_reference",
+                "%s: cannot use itself as a required input sensor",
+                label,
+            )
+            self._set_unavailable()
+            return
 
         # Get current values from entities
         temp_state = self.hass.states.get(self._temperature_entity_id)
@@ -401,133 +437,172 @@ class WeatherSenseSensor(SensorEntity):
             )
         self._humidity = min(100.0, max(0.0, raw_humidity))
 
+        self._checked.add("self_reference_optional")
+        optional_ids = (
+            self._wind_speed_entity_id,
+            self._pressure_entity_id,
+            self._wind_direction_entity_id,
+            self._solar_radiation_entity_id,
+        )
+        if self.entity_id and any(eid == self.entity_id for eid in optional_ids):
+            self._warn(
+                "self_reference_optional",
+                "%s: cannot use itself as an optional input sensor",
+                label,
+            )
+
         # Get optional sensor values
         wind_speed = 0
         self._wind_speed = None
-        if self._wind_speed_entity_id:
-            wind_state = self.hass.states.get(self._wind_speed_entity_id)
-            if wind_state:
-                try:
-                    wind_speed = float(wind_state.state)
-                    if not math.isfinite(wind_speed):
-                        raise ValueError("non-finite wind speed")
-                    # Negative readings are sensor noise: clamp to calm
-                    # (same treatment as the negative-Beaufort case below).
-                    wind_speed = max(0.0, wind_speed)
-                    # Convert to m/s if needed
-                    wind_unit = wind_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
-                    self._checked.add("wind_unit")
-                    if wind_unit == UnitOfSpeed.KILOMETERS_PER_HOUR:
-                        wind_speed = wind_speed / 3.6
-                    elif wind_unit == UnitOfSpeed.MILES_PER_HOUR:
-                        wind_speed = wind_speed * 0.44704
-                    elif wind_unit == UnitOfSpeed.KNOTS:
-                        wind_speed = wind_speed * 0.514444
-                    elif wind_unit == UnitOfSpeed.FEET_PER_SECOND:
-                        wind_speed = wind_speed * 0.3048
-                    elif wind_unit == UnitOfSpeed.BEAUFORT:
-                        # Beaufort is not linear: v = 0.836 * B^(3/2) m/s.
-                        # Clamp at 0: a negative reading would produce a
-                        # complex number and crash the update.
-                        wind_speed = 0.836 * max(0.0, wind_speed) ** 1.5
-                    elif wind_unit not in (None, UnitOfSpeed.METERS_PER_SECOND):
-                        self._warn(
-                            "wind_unit",
-                            "%s: unsupported wind speed unit %s on %s; assuming m/s",
-                            label, wind_unit, self._wind_speed_entity_id,
-                        )
-                    if wind_unit != UnitOfSpeed.METERS_PER_SECOND:
-                        _LOGGER.debug("Converted wind speed from %s %s to %s m/s",
-                                     float(wind_state.state), wind_unit, wind_speed)
-                    # Physically impossible readings are bad data: they pass
-                    # isfinite but produce inf/nan inside wind chill (v*3.6
-                    # overflows; inf - inf = nan). ~150 m/s exceeds every
-                    # measured surface wind (~113 m/s record gust).
-                    if wind_speed > 150:
-                        raise ValueError("implausible wind speed")
-                    self._wind_speed = wind_speed
-                # OverflowError: a huge finite Beaufort overflows the ** 1.5
-                # conversion (raising, not returning inf like * does).
-                except (ValueError, TypeError, OverflowError):
-                    wind_speed = 0
-                    _LOGGER.debug(
-                        "%s: invalid wind speed value %r from %s",
-                        label, wind_state.state, self._wind_speed_entity_id,
+        wind_state = self._read_optional_state(self._wind_speed_entity_id, label, "wind speed")
+        self._checked.add("wind_invalid")
+        if wind_state:
+            try:
+                raw_wind = float(wind_state.state)
+                if not math.isfinite(raw_wind):
+                    raise ValueError("non-finite wind speed")
+                # Negative readings are sensor noise: clamp to calm
+                # (same treatment as the negative-Beaufort case below).
+                wind_speed = max(0.0, raw_wind)
+                # Convert to m/s if needed
+                wind_unit = wind_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+                self._checked.add("wind_unit")
+                if wind_unit == UnitOfSpeed.KILOMETERS_PER_HOUR:
+                    wind_speed = wind_speed / 3.6
+                elif wind_unit == UnitOfSpeed.MILES_PER_HOUR:
+                    wind_speed = wind_speed * 0.44704
+                elif wind_unit == UnitOfSpeed.KNOTS:
+                    wind_speed = wind_speed * 0.514444
+                elif wind_unit == UnitOfSpeed.FEET_PER_SECOND:
+                    wind_speed = wind_speed * 0.3048
+                elif wind_unit == UnitOfSpeed.BEAUFORT:
+                    # Beaufort is not linear: v = 0.836 * B^(3/2) m/s.
+                    # Clamp at 0: a negative reading would produce a
+                    # complex number and crash the update.
+                    wind_speed = 0.836 * max(0.0, wind_speed) ** 1.5
+                elif wind_unit not in (None, UnitOfSpeed.METERS_PER_SECOND):
+                    self._warn(
+                        "wind_unit",
+                        "%s: unsupported wind speed unit %s on %s; assuming m/s",
+                        label, wind_unit, self._wind_speed_entity_id,
                     )
+                if wind_unit not in (None, UnitOfSpeed.METERS_PER_SECOND):
+                    _LOGGER.debug("Converted wind speed from %s %s to %s m/s",
+                                 raw_wind, wind_unit, wind_speed)
+                # Physically impossible readings are bad data: they pass
+                # isfinite but produce inf/nan inside wind chill (v*3.6
+                # overflows; inf - inf = nan). ~150 m/s exceeds every
+                # measured surface wind (~113 m/s record gust).
+                if wind_speed > 150:
+                    raise ValueError("implausible wind speed")
+                self._wind_speed = wind_speed
+            # OverflowError: a huge finite Beaufort overflows the ** 1.5
+            # conversion (raising, not returning inf like * does).
+            except (ValueError, TypeError, OverflowError):
+                wind_speed = 0
+                self._warn(
+                    "wind_invalid",
+                    "%s: invalid wind speed value %r from %s",
+                    label, wind_state.state, self._wind_speed_entity_id,
+                )
 
         self._pressure = None
-        if self._pressure_entity_id:
-            pressure_state = self.hass.states.get(self._pressure_entity_id)
-            if pressure_state:
-                try:
-                    pressure_value = float(pressure_state.state)
-                    if not math.isfinite(pressure_value) or pressure_value <= 0:
-                        raise ValueError("invalid pressure")
+        pressure_state = self._read_optional_state(self._pressure_entity_id, label, "pressure")
+        self._checked.add("pressure_invalid")
+        if pressure_state:
+            try:
+                raw_pressure = float(pressure_state.state)
+                if not math.isfinite(raw_pressure) or raw_pressure <= 0:
+                    raise ValueError("invalid pressure")
+                pressure_value = raw_pressure
 
-                    # Convert to kPa if needed
-                    pressure_unit = pressure_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
-                    self._checked.add("pressure_unit")
-                    if pressure_unit in (UnitOfPressure.HPA, UnitOfPressure.MBAR):
-                        # 1 hPa = 1 mbar = 0.1 kPa
-                        pressure_value = pressure_value * 0.1
-                    elif pressure_unit == UnitOfPressure.MMHG:
-                        pressure_value = pressure_value * 0.133322
-                    elif pressure_unit == UnitOfPressure.INHG:
-                        pressure_value = pressure_value * 3.38639
-                    elif pressure_unit == UnitOfPressure.PA:
-                        pressure_value = pressure_value * 0.001
-                    elif pressure_unit == UnitOfPressure.BAR:
-                        pressure_value = pressure_value * 100
-                    elif pressure_unit == UnitOfPressure.CBAR:
-                        pressure_value = pressure_value * 1.0  # 1 cbar = 1 kPa
-                    elif pressure_unit == UnitOfPressure.PSI:
-                        pressure_value = pressure_value * 6.89476
-                    elif pressure_unit not in (None, UnitOfPressure.KPA):
-                        self._warn(
-                            "pressure_unit",
-                            "%s: unsupported pressure unit %s on %s; assuming kPa",
-                            label, pressure_unit, self._pressure_entity_id,
-                        )
-                    if pressure_unit != UnitOfPressure.KPA:
-                        _LOGGER.debug("Converted pressure from %s %s to %s kPa",
-                                     float(pressure_state.state), pressure_unit, pressure_value)
-                    # Multiplication returns inf silently: a huge bar/psi
-                    # reading passes the input check but overflows here.
-                    if not math.isfinite(pressure_value):
-                        raise ValueError("pressure out of range")
-                    self._pressure = pressure_value
-                except (ValueError, TypeError, OverflowError):
-                    _LOGGER.debug(
-                        "%s: invalid pressure value %r from %s",
-                        label, pressure_state.state, self._pressure_entity_id,
+                # Convert to kPa if needed
+                pressure_unit = pressure_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+                self._checked.add("pressure_unit")
+                if pressure_unit in (UnitOfPressure.HPA, UnitOfPressure.MBAR):
+                    # 1 hPa = 1 mbar = 0.1 kPa
+                    pressure_value = pressure_value * 0.1
+                elif pressure_unit == UnitOfPressure.MMHG:
+                    pressure_value = pressure_value * 0.133322
+                elif pressure_unit == UnitOfPressure.INHG:
+                    pressure_value = pressure_value * 3.38639
+                elif pressure_unit == UnitOfPressure.PA:
+                    pressure_value = pressure_value * 0.001
+                elif pressure_unit == UnitOfPressure.BAR:
+                    pressure_value = pressure_value * 100
+                elif pressure_unit == UnitOfPressure.CBAR:
+                    pressure_value = pressure_value * 1.0  # 1 cbar = 1 kPa
+                elif pressure_unit == UnitOfPressure.PSI:
+                    pressure_value = pressure_value * 6.89476
+                elif pressure_unit not in (None, UnitOfPressure.KPA):
+                    self._warn(
+                        "pressure_unit",
+                        "%s: unsupported pressure unit %s on %s; assuming kPa",
+                        label, pressure_unit, self._pressure_entity_id,
                     )
+                if pressure_unit not in (None, UnitOfPressure.KPA):
+                    _LOGGER.debug("Converted pressure from %s %s to %s kPa",
+                                 raw_pressure, pressure_unit, pressure_value)
+                # Multiplication returns inf silently: a huge bar/psi
+                # reading passes the input check but overflows here.
+                if not math.isfinite(pressure_value):
+                    raise ValueError("pressure out of range")
+                self._pressure = pressure_value
+            except (ValueError, TypeError, OverflowError):
+                self._warn(
+                    "pressure_invalid",
+                    "%s: invalid pressure value %r from %s",
+                    label, pressure_state.state, self._pressure_entity_id,
+                )
 
         # Get wind direction if configured
         self._wind_direction = None
-        if self._wind_direction_entity_id:
-            wind_dir_state = self.hass.states.get(self._wind_direction_entity_id)
-            if wind_dir_state:
-                try:
-                    wind_direction = float(wind_dir_state.state)
-                    if not math.isfinite(wind_direction):
-                        raise ValueError("non-finite wind direction")
-                    self._wind_direction = wind_direction
-                except (ValueError, TypeError):
-                    _LOGGER.debug(
-                        "%s: invalid wind direction value %r from %s",
-                        label, wind_dir_state.state, self._wind_direction_entity_id,
-                    )
+        wind_dir_state = self._read_optional_state(self._wind_direction_entity_id, label, "wind direction")
+        self._checked.add("wind_direction_invalid")
+        if wind_dir_state:
+            try:
+                wind_direction = float(wind_dir_state.state)
+                if not math.isfinite(wind_direction):
+                    raise ValueError("non-finite wind direction")
+                self._wind_direction = wind_direction
+            except (ValueError, TypeError):
+                self._warn(
+                    "wind_direction_invalid",
+                    "%s: invalid wind direction value %r from %s",
+                    label, wind_dir_state.state, self._wind_direction_entity_id,
+                )
 
         # Get solar radiation if configured (estimate cloudiness from it)
         cloudiness = 0
         self._solar_radiation = None
-        if self._solar_radiation_entity_id:
-            solar_state = self.hass.states.get(self._solar_radiation_entity_id)
-            if solar_state:
-                try:
-                    solar = float(solar_state.state)
-                    if not math.isfinite(solar):
-                        raise ValueError("non-finite solar radiation")
+        solar_state = self._read_optional_state(self._solar_radiation_entity_id, label, "solar radiation")
+        self._checked.add("solar_invalid")
+        if solar_state:
+            try:
+                raw_solar = float(solar_state.state)
+                if not math.isfinite(raw_solar):
+                    raise ValueError("non-finite solar radiation")
+                solar: Optional[float] = max(0.0, raw_solar)
+                solar_unit = solar_state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+                self._checked.add("solar_unit")
+                if solar_unit == UnitOfIrradiance.BTUS_PER_HOUR_SQUARE_FOOT:
+                    solar = solar * 3.15459
+                    _LOGGER.debug(
+                        "Converted solar radiation from %s %s to %s W/m²",
+                        raw_solar, solar_unit, solar,
+                    )
+                elif solar_unit not in (
+                    None,
+                    UnitOfIrradiance.WATTS_PER_SQUARE_METER,
+                    "W/m2",
+                ):
+                    self._warn(
+                        "solar_unit",
+                        "%s: unsupported solar radiation unit %s on %s; ignoring solar input",
+                        label, solar_unit, self._solar_radiation_entity_id,
+                    )
+                    solar = None
+                if solar is not None:
                     self._solar_radiation = solar
                     # Estimate cloudiness from solar radiation.
                     # Clear sky ≈ 1000 W/m², full cloud ≈ 0 W/m². A reading of
@@ -535,11 +610,12 @@ class WeatherSenseSensor(SensorEntity):
                     # overcast; harmless, since the nighttime branch of the
                     # solar correction ignores cloudiness anyway.
                     cloudiness = max(0, min(100, 100 * (1 - self._solar_radiation / 1000)))
-                except (ValueError, TypeError):
-                    _LOGGER.debug(
-                        "%s: invalid solar radiation value %r from %s",
-                        label, solar_state.state, self._solar_radiation_entity_id,
-                    )
+            except (ValueError, TypeError):
+                self._warn(
+                    "solar_invalid",
+                    "%s: invalid solar radiation value %r from %s",
+                    label, solar_state.state, self._solar_radiation_entity_id,
+                )
 
         # Calculate feels-like temperature
         current_time = dt_util.now()
@@ -565,15 +641,26 @@ class WeatherSenseSensor(SensorEntity):
         # unit or the entity-registry override (see async_added_to_hass).
         raw_value = round(feels_like, 1)
 
-        # Apply EMA smoothing if enabled
+        # Apply EMA smoothing if enabled; keep unrounded internal state to
+        # avoid quantization stall at low alpha, then classify from the
+        # published state so comfort attributes match what the user sees.
         if self._smoothing_enabled and self._previous_smoothed_value is not None:
             alpha = self._smoothing_factor
-            smoothed = round(alpha * raw_value + (1 - alpha) * self._previous_smoothed_value, 1)
-            self._attr_native_value = smoothed
+            smoothed = alpha * raw_value + (1 - alpha) * self._previous_smoothed_value
             self._previous_smoothed_value = smoothed
+            published_value = round(smoothed, 1)
         else:
-            self._attr_native_value = raw_value
             self._previous_smoothed_value = raw_value
+            published_value = raw_value
+
+        self._attr_native_value = published_value
+
+        if self._smoothing_enabled:
+            comfort = (
+                determine_outdoor_comfort(published_value, method)
+                if self._is_outdoor
+                else determine_indoor_comfort(published_value, self._humidity)
+            )
 
         self._calculation_method = method
         self._comfort_level = comfort
@@ -600,8 +687,12 @@ class WeatherSenseSensor(SensorEntity):
             # comfort_level_localized.
             ATTR_COMFORT_LEVEL: self._comfort_level,
             ATTR_COMFORT_LEVEL_LOCALIZED: get_comfort_level(self._comfort_level, self.hass.config.language),
-            ATTR_COMFORT_DESCRIPTION: get_comfort_description(self._comfort_level, self.hass.config.language),
-            ATTR_COMFORT_EXPLANATION: get_comfort_explanation(self._comfort_level, self.hass.config.language),
+            ATTR_COMFORT_DESCRIPTION: get_comfort_description(
+                self._comfort_level, self.hass.config.language, is_outdoor=self._is_outdoor
+            ),
+            ATTR_COMFORT_EXPLANATION: get_comfort_explanation(
+                self._comfort_level, self.hass.config.language, is_outdoor=self._is_outdoor
+            ),
             ATTR_CALCULATION_METHOD: get_calculation_method(self._calculation_method, self.hass.config.language),
             ATTR_CALCULATION_METHOD_KEY: METHOD_KEYS.get(self._calculation_method, self._calculation_method),
             ATTR_TEMPERATURE: self._temperature,

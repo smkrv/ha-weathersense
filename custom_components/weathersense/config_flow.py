@@ -9,9 +9,7 @@ Config flow for HA WeatherSense integration.
 import logging
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.data_entry_flow import FlowResult
-import homeassistant.helpers.config_validation as cv
+from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.const import UnitOfTemperature
@@ -67,13 +65,11 @@ class WeatherSenseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "same_sensor"
 
             if not errors:
-                # Create entry
                 return self.async_create_entry(
                     title=user_input.get("name", DEFAULT_NAME),
                     data=user_input,
                 )
 
-        # Show the form
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
@@ -148,23 +144,53 @@ class WeatherSenseOptionsFlow(config_entries.OptionsFlow):
         current_config = {**self._entry.data, **self._entry.options}
 
         if user_input is not None:
+            data = dict(user_input)
+            errors = {}
+            if not data.get(CONF_TEMPERATURE_SENSOR):
+                errors[CONF_TEMPERATURE_SENSOR] = "temperature_required"
+            if not data.get(CONF_HUMIDITY_SENSOR):
+                errors[CONF_HUMIDITY_SENSOR] = "humidity_required"
             # Same guard as the initial flow: one entity cannot feed both
             # inputs. Reshow the form with the submitted values so the user
             # sees what they picked.
-            if (
-                user_input.get(CONF_TEMPERATURE_SENSOR)
-                == user_input.get(CONF_HUMIDITY_SENSOR)
+            if data.get(CONF_TEMPERATURE_SENSOR) and (
+                data.get(CONF_TEMPERATURE_SENSOR)
+                == data.get(CONF_HUMIDITY_SENSOR)
             ):
-                return self._show_options_form(
-                    user_input, errors={"base": "same_sensor"}
-                )
+                errors["base"] = "same_sensor"
+            if self._uses_own_entity(data):
+                errors["base"] = "self_sensor"
+            if errors:
+                return self._show_options_form(data, errors=errors)
+
             for field in self._CLEARABLE_FIELDS:
-                user_input.setdefault(field, None)
-            if current_config.get(CONF_DISPLAY_UNIT) and user_input.get(CONF_DISPLAY_UNIT) is None:
+                if not data.get(field):
+                    data[field] = None
+            if current_config.get(CONF_DISPLAY_UNIT) and data.get(CONF_DISPLAY_UNIT) is None:
                 self._clear_unit_override()
-            return self.async_create_entry(title="", data=user_input)
+            return self.async_create_entry(title="", data=data)
 
         return self._show_options_form(current_config)
+
+    def _uses_own_entity(self, data):
+        """Return True if any selected sensor belongs to this config entry."""
+        hass = getattr(self, "hass", None)
+        if hass is None:
+            return False
+        registry = er.async_get(hass)
+        own_ids = {
+            reg_entry.entity_id
+            for reg_entry in er.async_entries_for_config_entry(registry, self._entry.entry_id)
+        }
+        sensor_keys = (
+            CONF_TEMPERATURE_SENSOR,
+            CONF_HUMIDITY_SENSOR,
+            CONF_WIND_SPEED_SENSOR,
+            CONF_PRESSURE_SENSOR,
+            CONF_SOLAR_RADIATION_SENSOR,
+            CONF_WIND_DIRECTION_SENSOR,
+        )
+        return any(data.get(key) in own_ids for key in sensor_keys)
 
     def _clear_unit_override(self):
         """Drop the entity-registry unit override when the display unit is cleared.
@@ -183,7 +209,7 @@ class WeatherSenseOptionsFlow(config_entries.OptionsFlow):
                 )
 
     def _show_options_form(self, current_config, errors=None):
-        """Build and show the options form."""
+        """Render the options form pre-filled from the given config."""
 
         def _entity_selector():
             return selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))

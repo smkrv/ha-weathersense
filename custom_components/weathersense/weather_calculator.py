@@ -68,9 +68,9 @@ def calculate_heat_index(temperature: float, humidity: float) -> float:
     # Convert back to Celsius
     hi_c = (hi_f - 32) * 5/9
 
-    # Sanity check - heat index should not be unreasonably high
-    if hi_c > 70:  # Extremely high value in Celsius
-        hi_c = min(hi_c, temperature + 25)  # Limit to 25 degrees above actual temperature
+    # Cap polynomial extrapolation outside Steadman's empirical table
+    if hi_c > 70:
+        hi_c = min(hi_c, temperature + 25)
 
     return hi_c
 
@@ -123,7 +123,7 @@ def calculate_steadman_apparent_temp(
     t = temperature
     v = wind_speed
 
-    # Calculate vapor pressure (e) in kPa
+    # Calculate vapor pressure (e) in hPa
     e = (humidity / 100) * 6.105 * math.exp((17.27 * t) / (237.7 + t))
 
     at = t + 0.33 * e - 0.70 * v - 4.00
@@ -140,7 +140,7 @@ def apply_solar_correction(
 
     References:
         Collares-Pereira, M. & Rabl, A. (1979). "The average distribution
-        of solar radiation — correlations between diffuse and hemispherical
+        of solar radiation - correlations between diffuse and hemispherical
         and between daily and hourly insolation values." Solar Energy,
         22, 155-164. DOI: 10.1016/0038-092X(79)90100-2
     """
@@ -148,13 +148,14 @@ def apply_solar_correction(
         time_of_day = datetime.now()
 
     hour = time_of_day.hour
+    cloudiness = max(0.0, min(100.0, cloudiness))
     
     # More realistic solar radiation model
     solar_factor = 0
     
     # Daytime solar radiation effect (sunrise to sunset approximately)
     if 6 <= hour <= 18:
-        # Peak solar effect at solar noon (13:00)
+        # Peak solar effect at solar noon (12:00)
         # Using a sine wave to model solar intensity throughout the day
         hours_from_sunrise = hour - 6
         solar_intensity = math.sin(math.pi * hours_from_sunrise / 12)

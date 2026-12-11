@@ -120,6 +120,9 @@ class TestSensorIsRealClass:
     def test_update_state_is_a_plain_coroutine_function(self):
         assert inspect.iscoroutinefunction(WeatherSenseSensor._update_state)
 
+    def test_sensor_does_not_poll(self):
+        assert WeatherSenseSensor._attr_should_poll is False
+
 
 # ---------------------------------------------------------------------------
 # Temperature unit conversion
@@ -306,6 +309,20 @@ class TestAttributeContract:
             18.0, 50.0, wind_direction=0.0, wind_direction_correction=True
         )
 
+    def test_issue_14_indoor_german_no_frostbite_warning(self):
+        """Regression #14: 15.8C / 46% indoors in German must not show outdoor cold stress or frostbite."""
+        hass = make_hass(temp=15.8, humidity=46.0)
+        hass.config.language = "de"
+        sensor = make_sensor(hass, is_outdoor=False)
+        update(sensor)
+
+        attrs = sensor._attr_extra_state_attributes
+        assert attrs["calculation_method_key"] == "indoor"
+        assert attrs["comfort_level"] == "cold"
+        assert attrs["comfort_description"] == "Kalt (Innenraum)"
+        assert "Kältestress" not in attrs["comfort_description"]
+        assert "Erfrierungen" not in attrs["comfort_explanation"]
+
 
 # ---------------------------------------------------------------------------
 # Stale-value resets when an optional input disappears
@@ -436,6 +453,17 @@ class TestAvailability:
         asyncio.run(sensor._handle_state_changes(event))
         assert sensor._attr_available is False
 
+    def test_handle_state_changes_recomputes_on_valid_event(self):
+        hass = make_hass(temp=20.0, humidity=50.0)
+        sensor = make_sensor(hass)
+        update(sensor)
+        first = sensor._attr_native_value
+
+        hass.states.set(TEMP, 25.0, "°C")
+        event = FakeEvent(TEMP, FakeState("25.0", "°C"))
+        asyncio.run(sensor._handle_state_changes(event))
+        assert sensor._attr_native_value > first
+
 
 # ---------------------------------------------------------------------------
 # EMA smoothing
@@ -480,6 +508,48 @@ class TestSmoothing:
     def test_smoothing_factor_clamped_high(self):
         sensor = make_sensor(make_hass(), smoothing_enabled=True, smoothing_factor=0.99)
         assert sensor._smoothing_factor == 0.95
+
+    def test_smoothing_resets_after_unavailable(self):
+        """Recovery after outage must not blend stale pre-outage smoothed value."""
+        hass = make_hass(temp=20.0, humidity=50.0)
+        sensor = make_sensor(hass, smoothing_enabled=True, smoothing_factor=0.3)
+        update(sensor)
+        assert sensor._attr_native_value > 15.0
+
+        hass.states.set(TEMP, "unavailable")
+        update(sensor)
+        assert sensor._attr_available is False
+        assert sensor._previous_smoothed_value is None
+
+        hass.states.set(TEMP, -2.0, "°C")
+        update(sensor)
+        assert sensor._attr_available is True
+        assert sensor._attr_native_value == expected_feels_like(-2.0, 50.0)
+
+    def test_comfort_attributes_follow_smoothed_value(self):
+        """Comfort level, icon and description must reflect published smoothed state."""
+        hass = make_hass(temp=24.0, humidity=50.0)
+        sensor = make_sensor(hass, smoothing_enabled=True, smoothing_factor=0.3)
+        update(sensor)
+
+        hass.states.set(TEMP, 6.0, "°C")
+        update(sensor)
+        attrs = sensor._attr_extra_state_attributes
+        assert sensor._attr_native_value > 15.0
+        assert attrs["comfort_level"] == "comfortable"
+        assert attrs["is_comfortable"] is True
+
+    def test_low_alpha_ema_does_not_stall_on_small_steps(self):
+        """Unrounded internal EMA state lets alpha=0.05 move on 0.5C step."""
+        hass = make_hass(temp=20.0, humidity=50.0)
+        sensor = make_sensor(hass, is_outdoor=False, smoothing_enabled=True, smoothing_factor=0.05)
+        update(sensor)
+        initial = sensor._attr_native_value
+
+        hass.states.set(TEMP, 20.5, "°C")
+        for _ in range(5):
+            update(sensor)
+        assert sensor._attr_native_value > initial
 
 
 # ---------------------------------------------------------------------------
@@ -1062,3 +1132,91 @@ class TestInputValidation:
         update(sensor)
         assert sensor._solar_radiation is None
         assert math.isfinite(sensor._attr_native_value)
+
+    def test_solar_btu_unit_converted_to_watts_per_sq_meter(self):
+        hass = make_hass(temp=18.0, humidity=50.0)
+        hass.states.set(SOLAR, 100.0, "BTU/(h⋅ft²)")
+        sensor = make_sensor(hass, solar_radiation_entity_id=SOLAR)
+        update(sensor)
+        assert sensor._solar_radiation == pytest.approx(315.459)
+
+    def test_solar_negative_clamped_to_zero(self):
+        hass = make_hass(temp=18.0, humidity=50.0)
+        hass.states.set(SOLAR, -12.0, "W/m²")
+        sensor = make_sensor(hass, solar_radiation_entity_id=SOLAR)
+        update(sensor)
+        assert sensor._solar_radiation == 0.0
+
+    def test_solar_unsupported_unit_warns_and_ignores_input(self, caplog):
+        hass = make_hass(temp=18.0, humidity=50.0)
+        hass.states.set(SOLAR, 50000.0, "lx")
+        sensor = make_sensor(hass, solar_radiation_entity_id=SOLAR)
+        with caplog.at_level(logging.WARNING):
+            update(sensor)
+        assert sensor._solar_radiation is None
+        assert "unsupported solar radiation unit" in caplog.text
+
+    def test_bad_optional_inputs_warn_once_while_offline_stays_debug(self, caplog):
+        hass = make_hass()
+        hass.states.set(WIND, "error", "m/s")
+        hass.states.set(PRESSURE, "bad", "kPa")
+        hass.states.set(WIND_DIR, "bad")
+        hass.states.set(SOLAR, "bad", "W/m²")
+        sensor = make_sensor(
+            hass,
+            wind_speed_entity_id=WIND,
+            pressure_entity_id=PRESSURE,
+            wind_direction_entity_id=WIND_DIR,
+            solar_radiation_entity_id=SOLAR,
+        )
+        with caplog.at_level(logging.WARNING):
+            update(sensor)
+            update(sensor)
+        assert len(warning_lines(caplog)) == 4
+
+        caplog.clear()
+        hass.states.set(WIND, "unavailable", "m/s")
+        hass.states.set(PRESSURE, "unknown", "kPa")
+        hass.states.set(WIND_DIR, "unavailable")
+        hass.states.set(SOLAR, "unknown", "W/m²")
+        with caplog.at_level(logging.WARNING):
+            update(sensor)
+        assert warning_lines(caplog) == []
+
+    def test_self_reference_excluded_from_listeners_and_blocked(self, monkeypatch, caplog):
+        tracked = {}
+
+        def fake_track(hass_arg, entity_ids, action):
+            tracked["entity_ids"] = entity_ids
+            return lambda: None
+
+        monkeypatch.setattr(
+            "weathersense.sensor.async_track_state_change_event", fake_track
+        )
+        hass = make_hass()
+        hass.states.set("sensor.feels_like", 20.0, "°C")
+        sensor = WeatherSenseSensor(
+            hass,
+            "test_entry",
+            "Feels Like",
+            "sensor.feels_like",
+            HUM,
+            wind_speed_entity_id="sensor.feels_like",
+        )
+        sensor.entity_id = "sensor.feels_like"
+        with caplog.at_level(logging.WARNING):
+            asyncio.run(sensor.async_added_to_hass())
+
+        assert "sensor.feels_like" not in tracked["entity_ids"]
+        assert sensor._attr_available is False
+        assert "cannot use itself as a required input sensor" in caplog.text
+
+    def test_optional_self_reference_warns_and_skipped(self, caplog):
+        hass = make_hass()
+        hass.states.set("sensor.feels_like", 25.0, "m/s")
+        sensor = make_sensor(hass, wind_speed_entity_id="sensor.feels_like")
+        sensor.entity_id = "sensor.feels_like"
+        with caplog.at_level(logging.WARNING):
+            update(sensor)
+        assert "wind_speed" not in sensor._attr_extra_state_attributes
+        assert "cannot use itself as an optional input sensor" in caplog.text

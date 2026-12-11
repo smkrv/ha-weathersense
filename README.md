@@ -1,63 +1,51 @@
-<div align="center">  
+<div align="center">
 
-# HA WeatherSense – Scientifically[*](#references) Accurate Feels-Like Temp, Comfort Levels & Dynamic Icons
+# HA WeatherSense - Feels-Like Temperature, Comfort Levels & Dynamic Icons
 
 </div>
 <div align="center">
 
-![GitHub release](https://img.shields.io/github/v/release/smkrv/ha-weathersense?style=flat-square) ![GitHub last commit](https://img.shields.io/github/last-commit/smkrv/ha-weathersense?style=flat-square) [![License: PolyForm Noncommercial](https://img.shields.io/badge/License-PolyForm%20NC%201.0-lightgrey.svg?style=flat-square)](https://polyformproject.org/licenses/noncommercial/1.0.0) [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=flat-square)](https://github.com/hacs/integration) ![English](https://img.shields.io/badge/lang-EN-blue?style=flat-square) ![Russian](https://img.shields.io/badge/lang-RU-red?style=flat-square) ![German](https://img.shields.io/badge/lang-DE-black?style=flat-square) ![Spanish](https://img.shields.io/badge/lang-ES-yellow?style=flat-square) ![Hindi](https://img.shields.io/badge/lang-HI-orange?style=flat-square) ![Chinese](https://img.shields.io/badge/lang-ZH--CN-green?style=flat-square) ![Czech](https://img.shields.io/badge/lang-CS-11457E?style=flat-square)
+![GitHub release](https://img.shields.io/github/v/release/smkrv/ha-weathersense?style=flat-square) ![GitHub last commit](https://img.shields.io/github/last-commit/smkrv/ha-weathersense?style=flat-square) [![License: PolyForm Noncommercial](https://img.shields.io/badge/License-PolyForm%20NC%201.0-lightgrey.svg?style=flat-square)](https://polyformproject.org/licenses/noncommercial/1.0.0) [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=flat-square)](https://github.com/hacs/integration) ![English](https://img.shields.io/badge/lang-EN-blue?style=flat-square) ![Russian](https://img.shields.io/badge/lang-RU-red?style=flat-square) ![German](https://img.shields.io/badge/lang-DE-black?style=flat-square) ![Spanish](https://img.shields.io/badge/lang-ES-yellow?style=flat-square) ![Hindi](https://img.shields.io/badge/lang-HI-orange?style=flat-square) ![Chinese](https://img.shields.io/badge/lang-ZH--Hans-green?style=flat-square) ![Czech](https://img.shields.io/badge/lang-CS-11457E?style=flat-square)
 
 </div>
 
-<div align="center">  
+<div align="center">
 
-  <img src="https://raw.githubusercontent.com/smkrv/ha-weathersense/main/assets/images/ha-weathersense-screenshot.png" alt="HA WeatherSense – Scientifically Accurate Feels-Like Temp" style="width: 50%; max-width: 512px; max-height: 408px; object-fit: contain;"/>
+  <img src="https://raw.githubusercontent.com/smkrv/ha-weathersense/main/assets/images/ha-weathersense-screenshot.png" alt="HA WeatherSense feels-like temperature sensor" style="width: 50%; max-width: 512px; max-height: 408px; object-fit: contain;"/>
 </div>
-<div align="center">  
-  
+<div align="center">
+
   <img src="https://raw.githubusercontent.com/smkrv/ha-weathersense/main/custom_components/weathersense/icons/icon%402x.png" alt="Logo: HA WeatherSense" style="width: 10%; max-width: 32px; max-height: 32px; aspect-ratio: 1/1; object-fit: contain;"/>
 
-  Plug-and-play “feels-like” readings and an instant **comfy/not-comfy** flag for Home Assistant.
-<br />
-  No jargon, just data that **works**!
+  Perceived temperature, thermal comfort classification, and an `is_comfortable` state flag calculated locally in Home Assistant from your existing sensors.
 
 </div>
 
 ## Features
 
-- Calculates perceived temperature using scientifically validated models
-- Supports both **indoor** and **outdoor** environments
-- Takes into account:
-  - Temperature
-  - Humidity
-  - Wind speed (for outdoor)
-  - Atmospheric pressure
-  - Solar radiation (optional)
-  - Time of day
-- Provides comfort level assessment with detailed explanations
-- Includes comfort status indicator (is_comfortable attribute)
-- Dynamic icons that change based on comfort level
-- Supports different temperature units (°C/°F)
-- Automatic unit conversion for input sensors: temperature (°C/°F/K), wind speed (m/s, km/h, mph, kn, ft/s, Beaufort), pressure (kPa, hPa, mbar, mmHg, inHg, Pa, bar, cbar, psi)
-- Easy setup through the UI
+- Outdoor and indoor feels-like temperature calculation with zero cloud calls (`iot_class: calculated`)
+- Uses temperature, humidity, wind speed, atmospheric pressure, solar radiation, and wind direction (with separate indoor and outdoor comfort texts)
+- Stable English `comfort_level` and `calculation_method_key` attributes for automations, paired with localized display attributes in 7 languages (EN, RU, DE, ES, HI, ZH-Hans, CS)
+- Dynamic MDI icons mapped to the current comfort level
+- Optional EMA output smoothing with comfort attributes recalculated from the published smoothed value
+- Output display unit override (°C or °F) plus automatic input unit conversion:
+  - Temperature: °C, °F, K
+  - Wind speed: m/s, km/h, mph, kn, ft/s, Beaufort
+  - Pressure: kPa, hPa, mbar, mmHg, inHg, Pa, bar, cbar, psi
+  - Solar radiation: W/m², BTU/(h·ft²)
 
-## 🎨 Companion Card
+## Companion Card
 
-Check out the [**WeatherSense Card**](https://github.com/smkrv/ha-weathersense-card) — a beautiful custom Lovelace card with hybrid glass+material design and dynamic comfort level visualization.
+[**WeatherSense Card**](https://github.com/smkrv/ha-weathersense-card) is a custom Lovelace card built for this integration (requires WeatherSense >= 1.3.0).
 
 <p align="center">
   <a href="https://github.com/smkrv/ha-weathersense-card"><img src="https://raw.githubusercontent.com/smkrv/ha-weathersense-card/main/screenshots/screenshot.webp" alt="WeatherSense Card" style="max-width: 500px;" width="500" /></a>
 </p>
 
-**Features:**
-- Hybrid glass+material design with comfort-level color glow
-- Three size modes: normal, compact, ultra-compact
-- Extended metrics: temperature, humidity, wind speed, pressure
-- Per-metric unit configuration (°C/°F, m/s/km/h/mph/knots, hPa/mmHg/inHg/kPa)
-- 11 dynamic color themes based on comfort levels
-- Light/dark theme support with smooth animations
-- Multi-language support (EN, RU, DE, ES, HI, ZH-CN, CS)
-- [Install via HACS →](https://github.com/smkrv/ha-weathersense-card)
+- Normal, compact, and ultra-compact layouts with comfort-colored themes
+- Extended metrics (temperature, humidity, wind speed, pressure) with per-metric unit overrides
+- Multi-language UI (EN, RU, DE, ES, HI, ZH-CN, CS) and light/dark theme support
+- [Install via HACS](https://github.com/smkrv/ha-weathersense-card)
 
 ## Installation
 
@@ -65,108 +53,83 @@ Check out the [**WeatherSense Card**](https://github.com/smkrv/ha-weathersense-c
 
 <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=smkrv&repository=ha-weathersense&category=Integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" width="170" height="auto"></a>
 
-1. Make sure [HACS](https://hacs.xyz/) is installed in your Home Assistant instance
-2. Add this repository as a custom repository in HACS:
-   - Go to HACS → Integrations → ⋮ (menu) → Custom repositories
-   - Add `https://github.com/smkrv/ha-weathersense` as a repository
-   - Select "Integration" as the category
-3. Click "Install" on the HA WeatherSense integration
-4. Restart Home Assistant
+1. Make sure [HACS](https://hacs.xyz/) is installed in your Home Assistant instance.
+2. Add `https://github.com/smkrv/ha-weathersense` as a custom repository under `HACS > Integrations > Menu > Custom repositories` (category: Integration).
+3. Install **HA WeatherSense** and restart Home Assistant.
 
 ### Manual Installation
 
-1. Download the latest release from the [GitHub repository](https://github.com/smkrv/ha-weathersense/releases)
-2. Extract the `weathersense` folder from the `custom_components` directory
-3. Copy the folder to your Home Assistant's `custom_components` directory
-4. Restart Home Assistant
+1. Download the latest release zip from [GitHub Releases](https://github.com/smkrv/ha-weathersense/releases) and extract `weathersense` into your Home Assistant `custom_components/` directory.
+2. Restart Home Assistant.
 
 ## Configuration
 
-1. Go to Settings → Devices & Services
-2. Click "Add Integration" and search for "HA WeatherSense"
-3. Follow the configuration steps:
-   - Enter a name for your sensor
-   - Select a temperature sensor
-   - Select a humidity sensor
-   - Optionally select wind speed sensor
-   - Optionally select pressure sensor
-   - Optionally select solar radiation sensor
-   - Optionally select wind direction sensor
-   - Enable/disable wind direction correction (experimental)
-   - Enable/disable output smoothing (EMA filter) with configurable responsiveness
-   - Specify if the sensor is for outdoor or indoor use
-   - Optionally select your preferred temperature display unit
+1. Open `Settings > Devices & Services > Add Integration` and search for **HA WeatherSense**.
+2. Enter the sensor name (fixed after initial setup) and select the required **Temperature** and **Humidity** sensors.
+3. Optionally pick **Wind Speed**, **Pressure**, **Solar Radiation**, and **Wind Direction** sensors.
+4. Choose **Outdoor/Indoor** mode, optional wind direction correction (experimental), EMA smoothing, and a **Display Temperature Unit**.
 
-All of these settings can be changed later via the integration's Configure dialog; optional sensors can also be removed there. The display unit is applied as a per-entity unit override (the same mechanism as the entity's unit setting in the UI); when no display unit is selected, the state follows your Home Assistant unit system.
-
-You can add multiple instances of the integration for different locations (e.g., living room, bedroom, outside).
+Source sensors, mode, smoothing, and display unit can be changed later in the integration's **Configure** dialog; optional sensors and the display unit can also be cleared there. The display unit is applied as a per-entity unit override (the same setting shown in the entity UI); when cleared, the entity follows your Home Assistant unit system. Add multiple entries for separate rooms or outdoor zones.
 
 ## Sensor Attributes
 
-The integration provides the following attributes:
-
 | Attribute | Description |
 |-----------|-------------|
-| `comfort_level` | Stable comfort level key (e.g. `slightly_cool`) — language-independent, safe for automations and the companion card |
+| `comfort_level` | Stable comfort key (e.g. `slightly_cool`) for automations and the companion card |
 | `comfort_level_localized` | Comfort level name in your Home Assistant language |
-| `comfort_description` | Short description of the comfort level |
-| `comfort_explanation` | Detailed explanation of the comfort level |
-| `calculation_method` | Method used for calculation, localized (Heat Index, Wind Chill, etc.) |
-| `calculation_method_key` | Stable method key: `heat_index`, `wind_chill`, `steadman` or `indoor` |
-| `temperature` | Source temperature value (in °C) |
-| `humidity` | Source humidity value (%) |
-| `wind_speed` | Source wind speed value (in m/s) if available |
-| `pressure` | Source pressure value (in kPa) if available |
-| `wind_direction` | Source wind direction value (in °) if available |
-| `wind_direction_correction_applied` | Wind direction correction value (°C) if enabled |
-| `is_outdoor` | Whether this is an outdoor or indoor sensor |
-| `time_of_day` | Current time when calculation was performed |
-| `is_comfortable` | Boolean indicating if current conditions are comfortable |
+| `comfort_description` | Short comfort summary tailored to outdoor or indoor mode, localized |
+| `comfort_explanation` | Detailed comfort guidance tailored to outdoor or indoor mode, localized |
+| `calculation_method` | Localized calculation method name |
+| `calculation_method_key` | Stable method key: `heat_index`, `wind_chill`, `steadman`, or `indoor` |
+| `temperature` | Source temperature converted to °C (`temperature_unit`: `°C`) |
+| `humidity` | Source relative humidity clamped to 0-100% (`humidity_unit`: `%`) |
+| `wind_speed` | Source wind speed in m/s if available (`wind_speed_unit`: `m/s`) |
+| `pressure` | Source pressure in kPa if available (`pressure_unit`: `kPa`) |
+| `wind_direction` | Source wind direction in degrees if available (`wind_direction_unit`: `°`) |
+| `wind_direction_correction_applied` | Wind direction adjustment in °C when enabled and non-zero |
+| `is_outdoor` | Boolean indicating outdoor (`true`) or indoor (`false`) mode |
+| `time_of_day` | Local timestamp (`YYYY-MM-DD HH:MM:SS`) of the last calculation |
+| `is_comfortable` | Boolean comfort flag (`comfortable`, `slightly_cool`, `slightly_warm` outdoors; `comfortable`, `slightly_warm` indoors) |
 
-> **Note:** `comfort_level_localized`, `comfort_description`, `comfort_explanation` and `calculation_method` are automatically localized based on your Home Assistant language setting. `comfort_level` and `calculation_method_key` always stay in English so automations keep working regardless of language.
->
-> The sensor becomes `unavailable` when its required inputs (temperature or humidity) are unavailable, non-numeric, or the temperature is outside -80...80 °C, instead of freezing on the last value. Humidity outside 0-100% is clamped. Each input problem is logged once as a warning naming the source sensor, and logged again only if it clears and comes back.
+> **Availability & logging:** `comfort_level` and `calculation_method_key` always stay in English, while display text attributes follow your Home Assistant language. The sensor becomes `unavailable` when required inputs are missing, offline, non-numeric, outside `-80..80 °C`, or reference the WeatherSense entity itself. Humidity outside `0-100%` is clamped. Required outages, invalid readings (including bad optional values), and unsupported units log once per episode as a warning naming the source entity, and re-warn only after clearing and recurring. Offline (`unavailable`/`unknown`) optional sensors drop their attribute and fall back silently (calm wind, no pressure/direction/solar adjustment).
 
 ## Dynamic Icons
 
-The sensor's icon changes automatically based on the current comfort level:
-
 | Comfort Level | Icon |
 |---------------|------|
-| `extreme_cold` | mdi:snowflake-alert |
-| `very_cold` | mdi:snowflake-thermometer |
-| `cold` | mdi:thermometer-low |
-| `cool` | mdi:thermometer-minus |
-| `slightly_cool` | mdi:thermometer-minus |
-| `comfortable` | mdi:hand-okay |
-| `slightly_warm` | mdi:thermometer-plus |
-| `warm` | mdi:thermometer-high |
-| `hot` | mdi:thermometer-alert |
-| `very_hot` | mdi:heat-wave |
-| `extreme_hot` | mdi:fire-alert |
+| `extreme_cold` | `mdi:snowflake-alert` |
+| `very_cold` | `mdi:snowflake-thermometer` |
+| `cold` | `mdi:thermometer-low` |
+| `cool` | `mdi:thermometer-minus` |
+| `slightly_cool` | `mdi:thermometer-minus` |
+| `comfortable` | `mdi:hand-okay` |
+| `slightly_warm` | `mdi:thermometer-plus` |
+| `warm` | `mdi:thermometer-high` |
+| `hot` | `mdi:thermometer-alert` |
+| `very_hot` | `mdi:heat-wave` |
+| `extreme_hot` | `mdi:fire-alert` |
 
-## How It Works
+## Calculation Pipeline
 
-HA WeatherSense uses different calculation methods depending on the environment and temperature range:
+### Outdoor Mode
 
-### Outdoor Calculations
+| Condition | Model | Notes |
+|-----------|-------|-------|
+| `T >= 27 °C` and `RH >= 40%` | Heat Index | Rothfusz regression with NWS/WPC simple-average gate; ignores wind |
+| `T <= 10 °C` and `wind > 1.34 m/s` | Wind Chill | JAG/TI formula (min effective wind 4.828 km/h); ignores humidity |
+| All other conditions | Steadman Apparent Temp | Universal humidity and wind apparent temperature |
 
-- **Heat Index**: Used when temperature is ≥ 27°C and humidity ≥ 40%
-- **Wind Chill**: Used when temperature is ≤ 10°C and wind speed > 1.34 m/s
-- **Steadman Apparent Temperature**: Used for all other conditions
+After choosing the base model, outdoor mode applies diurnal solar gain or nighttime `-0.5 °C` cooling (scaled by solar radiation when configured), barometric pressure adjustment if available, and optional cosine wind-direction adjustment when enabled.
 
-Additional corrections are applied for:
-- Time of day (solar radiation effect)
-- Atmospheric pressure variations
-- Solar radiation (if sensor provided)
+### Indoor Mode
 
-### Indoor Calculations
+Indoor mode uses only temperature and humidity: dry air (`< 30%`) cools by `0.05 °C` per percentage point below 30%, and humid air (`> 60%`) warms by `0.05 °C` per percentage point above 60%. Solar, wind, and pressure inputs are ignored indoors.
 
-For indoor environments, a simplified thermal comfort model is used that primarily considers temperature and humidity interactions.
+## Outdoor and Indoor Comfort Scales
 
-## Comfort Levels
+Outdoor comfort levels reflect cold-exposure and heat-stress thresholds, while indoor mode uses separate room-comfort descriptions and explanations without frostbite or heat-stroke warnings.
 
-The integration provides a comfort assessment with the following levels:
+### Outdoor Comfort Levels
 
 | Level | Description | Explanation |
 |-------|-------------|-------------|
@@ -175,14 +138,26 @@ The integration provides a comfort assessment with the following levels:
 | `cold` | Strong Cold Stress | Warning: frostbite possible in 10-30 minutes |
 | `cool` | Moderate Cold Stress | Caution: prolonged exposure may cause discomfort |
 | `slightly_cool` | Slight Cold Stress | Slightly cool: light discomfort for sensitive individuals |
-| `comfortable` | No Thermal Stress | Optimal thermal conditions: most people feel comfortable |
+| `comfortable` | No Thermal Stress (Comfort) | Optimal thermal conditions: most people feel comfortable |
 | `slightly_warm` | Slight Heat Stress | Slightly warm: light discomfort for sensitive individuals |
 | `warm` | Moderate Heat Stress | Caution: fatigue possible with prolonged exposure |
 | `hot` | Strong Heat Stress | Extreme caution: heat exhaustion possible |
 | `very_hot` | Very Strong Heat Stress | Danger: heat cramps and exhaustion likely |
 | `extreme_hot` | Extreme Heat Stress | Extreme danger: heat stroke imminent |
 
-## Example Automations
+### Indoor Comfort Levels
+
+| Level | Description | Explanation |
+|-------|-------------|-------------|
+| `cold` | Cold Indoors | Below indoor comfort range: consider increasing heating or wearing warmer clothing |
+| `cool` | Cool Indoors | Below preferred indoor range: may feel chilly while sitting |
+| `slightly_cool` | Slightly Cool Indoors | Slightly cool indoors: comfortable for activity or sleep, cool when resting |
+| `comfortable` | Comfortable Indoors | Temperature and humidity are within the indoor comfort range |
+| `slightly_warm` | Slightly Warm Indoors | Slightly warm indoors: light ventilation may improve comfort |
+| `warm` | Warm Indoors | Above indoor comfort range: consider ventilation or cooling |
+| `hot` | Hot Indoors | Too warm for indoor comfort: cooling or ventilation recommended |
+
+## Example Automations and Card
 
 ### Adjust HVAC based on feels-like temperature
 
@@ -190,10 +165,7 @@ The integration provides a comfort assessment with the following levels:
 automation:
   - alias: "Adjust HVAC based on feels-like temperature"
     trigger:
-      - platform: state
-        entity_id: sensor.feels_like_temperature
-    condition:
-      - condition: numeric_state
+      - platform: numeric_state
         entity_id: sensor.feels_like_temperature
         above: 26
     action:
@@ -204,28 +176,25 @@ automation:
           temperature: 23
 ```
 
-### Send notification when conditions become uncomfortable
+### Notify when conditions become uncomfortable
 
 ```yaml
 automation:
   - alias: "Notify when outdoor conditions become uncomfortable"
     trigger:
-      - platform: state
-        entity_id: sensor.outdoor_feels_like
-        attribute: is_comfortable
-        from: "true"
-        to: "false"
+      - platform: template
+        value_template: "{{ state_attr('sensor.outdoor_feels_like', 'is_comfortable') is false }}"
     action:
       - service: notify.mobile_app
         data:
           title: "Weather Alert"
           message: >
-            Outdoor conditions are now {{ state_attr('sensor.outdoor_feels_like', 'comfort_description') | lower }}.
+            {{ state_attr('sensor.outdoor_feels_like', 'comfort_description') }}.
             Feels like {{ states('sensor.outdoor_feels_like') }}°.
             {{ state_attr('sensor.outdoor_feels_like', 'comfort_explanation') }}
 ```
 
-### Display comfort level in dashboard
+### Display comfort description in an Entities card
 
 ```yaml
 type: entities
@@ -236,117 +205,85 @@ entities:
     icon: mdi:thermometer
     tap_action:
       action: more-info
-    footer:
-      type: text
-      content: "{{ state_attr('sensor.feels_like_temperature', 'comfort_description') }}"
+  - type: attribute
+    entity: sensor.feels_like_temperature
+    attribute: comfort_description
+    name: Comfort
 ```
 
 ## Scientific Background
 
-The calculations used in HA WeatherSense are based on peer-reviewed scientific models and official standards used by meteorological organizations worldwide. All formula coefficients have been verified against original sources.
-
 ### Heat Index
-The Heat Index formula is the official Rothfusz regression equation from NWS Technical Attachment [SR 90-23](https://www.weather.gov/media/ffc/ta_htindx.PDF), which approximates Steadman's (1979) original heat index table. Low-humidity and high-humidity adjustments follow the [NWS Weather Prediction Center algorithm](https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml). The formula operates in Fahrenheit internally and has been validated through extensive physiological studies measuring human heat stress responses.
+The Heat Index uses the Rothfusz regression from NWS Technical Attachment [SR 90-23](https://www.weather.gov/media/ffc/ta_htindx.PDF) with the two-step simple-average gate and low/high-humidity adjustments defined by the [NWS Weather Prediction Center](https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml). Values exceeding `70 °C` are capped at `temperature + 25 °C` to bound polynomial extrapolation outside Steadman's empirical table.
 
 ### Wind Chill Temperature
-The Wind Chill model implements the formula jointly adopted by Environment Canada and the US National Weather Service for the 2001/2002 winter season, developed by Osczevski and Bluestein through the [Joint Action Group for Temperature Indices (JAG/TI)](https://www.weather.gov/ffc/wci). The formula was calibrated using wind tunnel tests with 12 human subjects at DCIEM (Defence and Civil Institute of Environmental Medicine) in Toronto, measuring facial heat loss under controlled conditions.
+Wind Chill uses the 2001/2002 JAG/TI formula adopted by Environment Canada and the US National Weather Service (`WCT = 13.12 + 0.6215*T - 11.37*V^0.16 + 0.3965*T*V^0.16`, minimum wind `4.828 km/h`), calibrated from DCIEM wind tunnel trials (Osczevski & Bluestein, 2005).
 
 ### Steadman Apparent Temperature
-For moderate temperatures, we use Steadman's (1994) Apparent Temperature model: `AT = T + 0.33e − 0.70v − 4.00`, where vapor pressure `e` is calculated via the Tetens equation. This formula has been adopted by the [Australian Bureau of Meteorology](https://www.bom.gov.au/info/thermal_stress/) and other international weather services. It accounts for both humidity and wind effects in a unified equation.
+Moderate outdoor temperatures use Steadman's (1994) Australian Bureau of Meteorology apparent temperature `AT = T + 0.33*e - 0.70*v - 4.00`, with vapor pressure `e` (in hPa) computed from the Tetens equation.
 
-### Solar Radiation Correction
-The diurnal solar intensity is modeled using a half-sine function, a well-established approach in solar energy literature following Collares-Pereira & Rabl (1979). A simplified fixed 6:00–18:00 window is used instead of actual sunrise/sunset times.
-
-### Pressure Correction
-A simplified linear heuristic `0.1 × (101.3 − pressure)` is applied for atmospheric pressure deviations from the [standard atmosphere](https://en.wikipedia.org/wiki/Standard_atmosphere_(unit)) (101.325 kPa, 10th CGPM 1954). **Note:** this is a custom approximation, not a peer-reviewed formula.
+### Solar, Pressure, and Wind Direction Adjustments
+- **Solar radiation:** half-sine diurnal curve across a fixed `06:00-18:00` window (Collares-Pereira & Rabl, 1979) up to `+2.5 °C`, attenuated by cloud cover estimated from solar irradiance (`1000 W/m²` clear sky), plus `-0.5 °C` nighttime cooling.
+- **Pressure:** linear heuristic `0.1 * (101.3 - pressure)` around standard atmospheric pressure (`101.325 kPa`, 10th CGPM 1954). Custom approximation, not a peer-reviewed formula.
+- **Wind direction (experimental, off by default):** hemisphere-aware `±1.0 °C * cos(direction)` adjustment. Custom heuristic, not peer-reviewed.
 
 ### Indoor Comfort Model
-The indoor comfort assessment is based on principles from ISO 7730 (Ergonomics of the thermal environment) and ASHRAE Standard 55 (Thermal Environmental Conditions for Human Occupancy), which define internationally recognized thermal comfort standards.
+Indoor comfort bands (`< 16` cold, `< 18` cool, `< 20` slightly cool, `20-24` comfortable depending on `30-70%` RH, `24-26` slightly warm, `26-28` warm, `> 28 °C` hot) are a simplified heuristic inspired by typical comfort ranges in ISO 7730 and ASHRAE Standard 55. It does not compute full PMV/PPD (mean radiant temperature, air velocity, clothing insulation, or metabolic rate).
 
 ### References
 1. Rothfusz, L.P. (1990). "The Heat Index 'Equation'." NWS Technical Attachment SR/SSD 90-23. [[PDF]](https://www.weather.gov/media/ffc/ta_htindx.PDF)
-2. Steadman, R.G. (1994). "Norms of apparent temperature in Australia." *Australian Meteorological Magazine*, 43, 1–16. [[PDF]](http://www.bom.gov.au/jshess/docs/1994/steadman.pdf)
-3. Osczevski, R. & Bluestein, M. (2005). "The new wind chill equivalent temperature chart." *Bulletin of the American Meteorological Society*, 86(10), 1453–1458. [DOI: 10.1175/BAMS-86-10-1453](https://doi.org/10.1175/BAMS-86-10-1453)
-4. Collares-Pereira, M. & Rabl, A. (1979). "The average distribution of solar radiation — correlations between diffuse and hemispherical and between daily and hourly insolation values." *Solar Energy*, 22, 155–164. [DOI: 10.1016/0038-092X(79)90100-2](https://doi.org/10.1016/0038-092X(79)90100-2)
-5. ISO 7730. "Ergonomics of the thermal environment — Analytical determination and interpretation of thermal comfort using calculation of the PMV and PPD indices and local thermal comfort criteria."
+2. Steadman, R.G. (1994). "Norms of apparent temperature in Australia." *Australian Meteorological Magazine*, 43, 1-16. [[PDF]](http://www.bom.gov.au/jshess/docs/1994/steadman.pdf)
+3. Osczevski, R. & Bluestein, M. (2005). "The new wind chill equivalent temperature chart." *Bulletin of the American Meteorological Society*, 86(10), 1453-1458. [DOI: 10.1175/BAMS-86-10-1453](https://doi.org/10.1175/BAMS-86-10-1453)
+4. Collares-Pereira, M. & Rabl, A. (1979). "The average distribution of solar radiation - correlations between diffuse and hemispherical and between daily and hourly insolation values." *Solar Energy*, 22, 155-164. [DOI: 10.1016/0038-092X(79)90100-2](https://doi.org/10.1016/0038-092X(79)90100-2)
+5. ISO 7730. "Ergonomics of the thermal environment - Analytical determination and interpretation of thermal comfort using calculation of the PMV and PPD indices and local thermal comfort criteria."
 6. ASHRAE Standard 55. "Thermal Environmental Conditions for Human Occupancy."
 7. NWS Weather Prediction Center. [Heat Index Calculation](https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml), [Wind Chill Chart](https://www.weather.gov/safety/cold-wind-chill-chart).
 8. Australian Bureau of Meteorology. [Thermal Comfort observations](https://www.bom.gov.au/info/thermal_stress/).
 
-These models are used daily by meteorological services worldwide to provide accurate "feels like" temperatures to the public, making HA WeatherSense's calculations reliable for both comfort assessment and safety warnings.
-
 ## Roadmap
 
-Future improvements planned for this integration:
-
-- More advanced indoor comfort models (PMV/PPD)
-- Integration with weather forecasts for predictive comfort
+- Optional PMV/PPD indoor comfort mode (clothing and activity parameters)
+- Sunrise/sunset-aware solar window using Home Assistant `sun.sun`
 - Custom comfort thresholds configuration
-- Dashboard card with visual comfort indicators
-- Support for UV index in comfort calculations
-- Improved solar radiation modeling
+- UV index input support
 
 ## Troubleshooting
 
 ### Common Issues
 
-1. **Unrealistic temperature values**: If you see extremely high or low feels-like temperatures, check that your input sensors are providing reasonable values and have the correct units.
-
-2. **Incorrect comfort level**: The comfort level is determined based on the calculated feels-like temperature. If it seems incorrect, verify that the outdoor/indoor setting matches your sensor's actual location.
-
-3. **Sensor shows "unavailable"**: Ensure all required source sensors are available and providing valid readings. The Home Assistant log names the WeatherSense sensor and the source that caused it, e.g. `sensor.feels_like: temperature source sensor.outdoor_temp is unavailable`.
+1. **Unrealistic temperature values**: Check source sensor units and verify readings are finite and in range (`-80..80 °C`).
+2. **Unexpected comfort wording**: Confirm the entry's outdoor/indoor mode matches the sensor location.
+3. **Sensor shows `unavailable`**: Check Home Assistant logs; warnings name both the WeatherSense sensor and the failing source entity, e.g. `sensor.feels_like: temperature source sensor.outdoor_temp is unavailable`.
 
 ### Debug Logging
 
-To enable debug logs for troubleshooting:
+Add this to `configuration.yaml`, restart Home Assistant, and inspect the logs for unit conversions and per-step calculation values:
 
-1. Add the following to your `configuration.yaml`:
-   ```yaml
-   logger:
-     default: info
-     logs:
-       custom_components.weathersense: debug
-   ```
-2. Restart Home Assistant
-3. Check the logs for detailed information about calculations and conversions
+```yaml
+logger:
+  default: info
+  logs:
+    custom_components.weathersense: debug
+```
 
-## Legal Disclaimer and Limitation of Liability  
+## Warranty and License
 
-### Software Disclaimer  
+Calculated comfort readings and labels are provided for informational purposes only and are not medical or safety advice.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  
-
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.  
-
-## 📝 License
-
-Author: SMKRV
-[PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) — see [LICENSE](LICENSE) for details.
+Author: SMKRV. Licensed under [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) - see [LICENSE](LICENSE) for full warranty disclaimers and liability limits.
 
 ---
 
-## 💡 Support the Project
+## Support
 
-The best support is:
-- Sharing feedback
-- Contributing ideas
-- Recommending to friends
-- Reporting issues
-- Star the repository
+You can support this project by reporting issues, suggesting improvements, or starring the repository.
 
-If you want to say thanks financially, you can send a small token of appreciation in USDT:
-
-**USDT Wallet (TRC10/TRC20):**
-`TXC9zYHYPfWUGi4Sv4R1ctTBGScXXQk5HZ`
-
-*Open-source is built by community passion!* 🚀
+**USDT Wallet (TRC10/TRC20):** `TXC9zYHYPfWUGi4Sv4R1ctTBGScXXQk5HZ`
 
 ---
 
 <div align="center">
 
-Made with ❤️ for the Home Assistant Community
-
-[Report Bug](https://github.com/smkrv/ha-weathersense/issues) · [Request Feature](https://github.com/smkrv/ha-weathersense/issues)
+[Report Bug](https://github.com/smkrv/ha-weathersense/issues) | [Request Feature](https://github.com/smkrv/ha-weathersense/issues)
 
 </div>

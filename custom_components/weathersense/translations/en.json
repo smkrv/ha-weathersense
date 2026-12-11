@@ -47,7 +47,10 @@
       }
     },
     "error": {
-      "same_sensor": "Temperature and humidity must be different sensors"
+      "temperature_required": "Temperature sensor is required",
+      "humidity_required": "Humidity sensor is required",
+      "same_sensor": "Temperature and humidity must be different sensors",
+      "self_sensor": "A WeatherSense sensor cannot use itself as an input"
     }
   }
 }

@@ -225,10 +225,16 @@ class UnitOfPressure:
     PSI = "psi"
 
 
+class UnitOfIrradiance:
+    WATTS_PER_SQUARE_METER = "W/m²"
+    BTUS_PER_HOUR_SQUARE_FOOT = "BTU/(h⋅ft²)"
+
+
 const_mod.Platform = Platform
 const_mod.UnitOfTemperature = UnitOfTemperature
 const_mod.UnitOfSpeed = UnitOfSpeed
 const_mod.UnitOfPressure = UnitOfPressure
+const_mod.UnitOfIrradiance = UnitOfIrradiance
 
 
 # --- homeassistant.core -------------------------------------------------------

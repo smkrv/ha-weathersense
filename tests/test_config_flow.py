@@ -310,6 +310,67 @@ class TestOptionsFlowSubmit:
         assert result["data"][CONF_WIND_SPEED_SENSOR] == "sensor.new_wind"
         assert result["data"][CONF_DISPLAY_UNIT] == "°F"
 
+    def test_empty_required_sensors_are_rejected(self):
+        flow, _ = make_options_flow(data={
+            CONF_TEMPERATURE_SENSOR: TEMP,
+            CONF_HUMIDITY_SENSOR: HUM,
+        })
+
+        result = run(flow.async_step_init({
+            CONF_TEMPERATURE_SENSOR: "",
+            CONF_HUMIDITY_SENSOR: "",
+        }))
+
+        assert result["type"] == "form"
+        assert result["errors"] == {
+            CONF_TEMPERATURE_SENSOR: "temperature_required",
+            CONF_HUMIDITY_SENSOR: "humidity_required",
+        }
+        assert flow.__dict__.get("created_entries") is None
+
+    def test_self_reference_in_options_is_rejected(self, monkeypatch):
+        flow, _ = make_options_flow(
+            entry_id="entry_1",
+            data={CONF_TEMPERATURE_SENSOR: TEMP, CONF_HUMIDITY_SENSOR: HUM},
+        )
+        flow.hass = object()
+        registry = FakeEntityRegistry()
+        registry.entries = [FakeRegistryEntry("sensor.feels_like", "entry_1")]
+        monkeypatch.setattr("weathersense.config_flow.er.async_get", lambda hass: registry)
+
+        result = run(flow.async_step_init({
+            CONF_TEMPERATURE_SENSOR: "sensor.feels_like",
+            CONF_HUMIDITY_SENSOR: HUM,
+        }))
+
+        assert result["type"] == "form"
+        assert result["errors"] == {"base": "self_sensor"}
+
+    def test_empty_string_clearable_fields_normalized_and_clears_unit(self, monkeypatch):
+        flow, _ = make_options_flow(data={
+            CONF_TEMPERATURE_SENSOR: TEMP,
+            CONF_HUMIDITY_SENSOR: HUM,
+            CONF_WIND_SPEED_SENSOR: WIND,
+            CONF_DISPLAY_UNIT: "°F",
+        })
+        calls = []
+        flow._clear_unit_override = lambda: calls.append(True)
+        submitted = {
+            CONF_TEMPERATURE_SENSOR: TEMP,
+            CONF_HUMIDITY_SENSOR: HUM,
+            CONF_WIND_SPEED_SENSOR: "",
+            CONF_DISPLAY_UNIT: "",
+        }
+        snapshot = dict(submitted)
+
+        result = run(flow.async_step_init(submitted))
+
+        assert result["type"] == "create_entry"
+        assert result["data"][CONF_WIND_SPEED_SENSOR] is None
+        assert result["data"][CONF_DISPLAY_UNIT] is None
+        assert calls == [True]
+        assert submitted == snapshot
+
 
 # ---------------------------------------------------------------------------
 # WeatherSenseOptionsFlow — display unit transitions

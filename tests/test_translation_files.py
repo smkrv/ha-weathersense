@@ -39,7 +39,16 @@ def _load_all():
 
 def test_all_locales_cover_every_language_in_integration():
     locales = _load_all()
-    assert len(locales) == 7
+    assert set(locales) == {
+        "en.json",
+        "ru.json",
+        "de.json",
+        "es.json",
+        "hi.json",
+        "zh-Hans.json",
+        "cs.json",
+    }
+    assert not os.path.exists(os.path.join(TRANSLATIONS_DIR, "zh-CN.json"))
 
 
 def test_all_translation_files_have_identical_keys():
@@ -53,8 +62,8 @@ def test_all_translation_files_have_identical_keys():
 
 
 def test_error_keys_exist_for_config_and_options():
-    """same_sensor is raised in both the user step (config.error) and the
-    options step (options.error); both paths must resolve."""
+    """Error keys raised in config/options steps must resolve in translations."""
     en = _read(os.path.join(TRANSLATIONS_DIR, "en.json"))
     assert "same_sensor" in en["config"]["error"]
-    assert "same_sensor" in en["options"]["error"]
+    for key in ("same_sensor", "temperature_required", "humidity_required", "self_sensor"):
+        assert key in en["options"]["error"]

@@ -47,7 +47,10 @@
       }
     },
     "error": {
-      "same_sensor": "Temperatur- und Feuchtigkeitssensor müssen unterschiedlich sein"
+      "temperature_required": "Temperatursensor ist erforderlich",
+      "humidity_required": "Feuchtigkeitssensor ist erforderlich",
+      "same_sensor": "Temperatur- und Feuchtigkeitssensor müssen unterschiedlich sein",
+      "self_sensor": "Ein WeatherSense-Sensor kann nicht sich selbst als Quelle verwenden"
     }
   }
 }
